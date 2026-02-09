@@ -1,0 +1,5 @@
+{
+  "name": "FBA - Facebook Automation Assistant",
+  "description": "A lightweight mobile automation tool to manage RSS feeds, generate content with Gemini AI, and publish to Facebook Pages.",
+  "requestFramePermissions": []
+}
