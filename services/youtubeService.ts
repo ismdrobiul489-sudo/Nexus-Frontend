@@ -2,6 +2,8 @@
 import { SocialMediaAccount } from '../types';
 import { Browser } from '@capacitor/browser';
 import { Capacitor } from '@capacitor/core';
+import { storageService } from './storageService';
+import { httpClient } from '../utils/httpClient';
 
 const OAUTH_TOKEN_URL = 'https://oauth2.googleapis.com/token';
 const GOOGLE_AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
@@ -19,52 +21,25 @@ interface YouTubeCredentials {
     refreshToken: string;
 }
 
-import { storageService } from './storageService';
-
-// Helper to get Backend URL (Standardized)
-const getBackendUrl = () => {
-    return storageService._getApiUrl();
-};
-
 // Helper to exchange code for tokens
 const exchangeCodeForTokens = async (code: string, clientId: string, clientSecret: string, redirectUri: string) => {
-    const backendBaseUrl = getBackendUrl();
-    const tokenExchangeUrl = `${backendBaseUrl}/api/auth/google/exchange`;
-
-    console.log('[YouTubeService] Exchanging code for tokens via:', tokenExchangeUrl);
-
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 15000); // 15s timeout
+    console.log('[YouTubeService] Exchanging code for tokens via Backend');
 
     try {
-        const tokenResponse = await fetch(tokenExchangeUrl, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                client_id: clientId,
-                client_secret: clientSecret,
-                code: code,
-                redirect_uri: redirectUri,
-                grant_type: 'authorization_code',
-            }),
-            signal: controller.signal
+        const response = await httpClient.post('/api/auth/google/exchange', {
+            client_id: clientId,
+            client_secret: clientSecret,
+            code: code,
+            redirect_uri: redirectUri,
+            grant_type: 'authorization_code',
         });
 
-        clearTimeout(timeout);
-        const tokenData = await tokenResponse.json();
-
-        if (!tokenResponse.ok || tokenData.error) {
-            console.error('[YouTubeService] Token exchange error response:', tokenData);
-            throw new Error(`Token exchange failed: ${tokenData.error_description || tokenData.error}`);
-        }
-
+        const tokenData = await response.json();
         return {
             accessToken: tokenData.access_token,
             refreshToken: tokenData.refresh_token,
         };
     } catch (e: any) {
-        clearTimeout(timeout);
-        if (e.name === 'AbortError') throw new Error("Token exchange timed out. Please check your internet/backend.");
         throw e;
     }
 };
@@ -92,7 +67,7 @@ export const youtubeService = {
             }
 
             // --- WEB FLOW (Popup to Backend) ---
-            const backendUrl = getBackendUrl();
+            const backendUrl = storageService._getApiUrl();
             const authStartUrl = `${backendUrl}/auth/youtube/start?client_id=${encodeURIComponent(clientId)}&client_secret=${encodeURIComponent(clientSecret)}`;
 
             const width = 500;
@@ -186,40 +161,22 @@ export const youtubeService = {
      */
     refreshAccessToken: async (creds: YouTubeCredentials): Promise<string> => {
         try {
-            const backendBaseUrl = getBackendUrl();
-            const tokenExchangeUrl = `${backendBaseUrl}/api/auth/google/exchange`;
+            console.log('[YouTubeService] Refreshing access token via Backend');
 
-            console.log('[YouTubeService] Refreshing access token via:', tokenExchangeUrl);
-
-            const response = await fetch(tokenExchangeUrl, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    client_id: creds.clientId,
-                    client_secret: creds.clientSecret,
-                    refresh_token: creds.refreshToken,
-                    grant_type: 'refresh_token',
-                }),
+            const response = await httpClient.post('/api/auth/google/exchange', {
+                client_id: creds.clientId,
+                client_secret: creds.clientSecret,
+                refresh_token: creds.refreshToken,
+                grant_type: 'refresh_token',
             });
 
             const data = await response.json();
-
-            if (!response.ok || data.error) {
-                console.error("YouTube Token Refresh Proxy Response Error:", data);
-                throw new Error(`YouTube Token Refresh Failed: ${data.error_description || data.error || 'Unknown Error'}`);
-            }
-
             return data.access_token;
         } catch (error) {
             console.error('YouTube Refresh Token Proxy Error:', error);
             throw error;
         }
     },
-
-    /**
-     * Uploads a video to YouTube using Resumable Upload Protocol.
-     */
-
 
     /**
      * Uploads a video to YouTube using Backend Proxy
@@ -229,42 +186,24 @@ export const youtubeService = {
         const stageFormData = new FormData();
         stageFormData.append('video', file);
 
-        const stageRes = await fetch('/api/youtube/stage', {
-            method: 'POST',
-            body: stageFormData
-        });
-
-        if (!stageRes.ok) {
-            throw new Error('Failed to stage video file on server.');
-        }
-
+        const stageRes = await httpClient.post('/api/youtube/stage', stageFormData);
         const stageData = await stageRes.json();
         const serverFilePath = stageData.filePath;
 
         // 2. Trigger Upload from Backend
-        // We pass the tokens from the pageConfig (which should contain cached OAuth tokens)
-        const uploadRes = await fetch('/api/youtube/upload', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                videoPath: serverFilePath,
-                title: metadata.title,
-                description: metadata.description,
-                privacy: metadata.privacy,
-                tags: metadata.tags,
-                tokens: {
-                    token: pageConfig.accessToken,
-                    refresh_token: pageConfig.refreshToken,
-                    client_id: sessionStorage.getItem('youtube_oauth_client_id'), // Best effort if not in pageConfig
-                    client_secret: sessionStorage.getItem('youtube_oauth_client_secret')
-                }
-            })
+        const uploadRes = await httpClient.post('/api/youtube/upload', {
+            videoPath: serverFilePath,
+            title: metadata.title,
+            description: metadata.description,
+            privacy: metadata.privacy,
+            tags: metadata.tags,
+            tokens: {
+                token: pageConfig.accessToken,
+                refresh_token: pageConfig.refreshToken,
+                client_id: sessionStorage.getItem('youtube_oauth_client_id'),
+                client_secret: sessionStorage.getItem('youtube_oauth_client_secret')
+            }
         });
-
-        if (!uploadRes.ok) {
-            const err = await uploadRes.json();
-            throw new Error(err.detail || 'YouTube Upload Failed');
-        }
 
         return await uploadRes.json();
     },
@@ -299,6 +238,7 @@ export const youtubeService = {
         if (!token) throw new Error("No access token or refresh token provided.");
 
         console.log('[YouTubeService] Fetching channel profile with token...');
+        // Note: Direct fetch to Google API, NO X-App-Secret needed here, and NO base backend URL
         const res = await fetch('https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true', {
             headers: { 'Authorization': `Bearer ${token}` }
         });

@@ -8,6 +8,7 @@ import { generatePostWithGemini, generatePostFromTopic as generateGeminiTopic } 
 import { generatePostWithGroq, generatePostFromTopic as generateGroqTopic } from '../services/groqService';
 // import { publishToFacebook, uploadPhoto } from '../services/facebookService';
 import { manualService } from '../services/manualService';
+import { generatePostWithOpenRouter } from '../services/openRouterService';
 
 interface GeneratorScreenProps {
   initialText?: string;
@@ -119,6 +120,8 @@ const GeneratorScreen: React.FC<GeneratorScreenProps> = ({ initialText = '', sou
 
       if (provider === 'Groq') {
         result = await generatePostWithGroq(apiKey, inputText, selectedModel);
+      } else if (provider === 'OpenRouter') {
+        result = await generatePostWithOpenRouter(apiKey, inputText, selectedModel);
       } else {
         // Default to Gemini
         result = await generatePostWithGemini(apiKey, inputText, selectedModel);

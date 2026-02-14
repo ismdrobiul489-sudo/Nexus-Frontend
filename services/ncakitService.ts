@@ -1,5 +1,6 @@
 import { storageService } from './storageService';
 import { Capacitor } from '@capacitor/core';
+import { httpClient } from '../utils/httpClient';
 
 // --- Types for NCAKit API ---
 
@@ -169,140 +170,106 @@ export const ncakitService = {
     // --- Story Reels ---
 
     createStoryReel: async (request: NcaStoryReelRequest): Promise<{ job_id: string }> => {
-        const url = `${getBackendUrl()}/api/video/story-reel`;
-        console.log('[Backend] Creating Story Reel:', { url, request });
-
-        const response = await fetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(request),
-        });
-        const res = await handleResponse(response);
+        const response = await httpClient.post('/api/video/story-reel', request);
+        const res = await response.json();
         return { job_id: res.job_id || res.videoId || res.jobId || res.id };
     },
 
     getStoryReelStatus: async (jobId: string): Promise<NcaJobStatus> => {
-        const response = await fetch(`${getBackendUrl()}/api/video/status/story-reel/${jobId}`);
-        return handleResponse(response);
+        const response = await httpClient.get(`/api/video/status/story-reel/${jobId}`);
+        return response.json();
     },
 
     // --- Text Story ---
 
     createTextStory: async (request: NcaTextStoryRequest): Promise<{ job_id: string }> => {
-        const url = `${getBackendUrl()}/api/video/text-story`;
-        console.log('[Backend] Creating Text Story:', { url, request });
-
-        const response = await fetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(request),
-        });
-        const res = await handleResponse(response);
+        const response = await httpClient.post('/api/video/text-story', request);
+        const res = await response.json();
         return { job_id: res.job_id || res.videoId || res.jobId || res.id };
     },
 
     getTextStoryStatus: async (jobId: string): Promise<NcaJobStatus> => {
-        const response = await fetch(`${getBackendUrl()}/api/video/status/text-story/${jobId}`);
-        return handleResponse(response);
+        const response = await httpClient.get(`/api/video/status/text-story/${jobId}`);
+        return response.json();
     },
 
     // --- Short Video Creator ---
 
     createShortVideo: async (request: NcaShortVideoRequest): Promise<{ videoId: string }> => {
-        const url = `${getBackendUrl()}/api/video/short-video`;
-        console.log('[Backend] Creating Short Video:', { url, request });
-
-        const response = await fetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(request),
-        });
-        const res = await handleResponse(response);
-        // Robust capture of ID (NCAKit uses videoId or job_id)
+        const response = await httpClient.post('/api/video/short-video', request);
+        const res = await response.json();
         const id = res.job_id || res.videoId || res.jobId || res.id;
         return { videoId: id };
     },
 
     getShortVideoStatus: async (videoId: string): Promise<NcaJobStatus> => {
-        const response = await fetch(`${getBackendUrl()}/api/video/status/short-video/${videoId}`);
-        return handleResponse(response);
+        const response = await httpClient.get(`/api/video/status/short-video/${videoId}`);
+        return response.json();
     },
 
     // --- Fact Image ---
 
     createFactImage: async (request: NcaFactImageRequest): Promise<{ job_id: string }> => {
-        const url = `${getBackendUrl()}/api/video/fact-image`;
-        console.log('[Backend] Creating Fact Image:', { url, request });
-
-        const response = await fetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(request),
-        });
-        const res = await handleResponse(response);
+        const response = await httpClient.post('/api/video/fact-image', request);
+        const res = await response.json();
         return { job_id: res.job_id || res.videoId || res.jobId || res.id };
     },
 
     getFactImageStatus: async (jobId: string): Promise<NcaJobStatus> => {
-        const response = await fetch(`${getBackendUrl()}/api/video/status/fact-image/${jobId}`);
-        return handleResponse(response);
+        const response = await httpClient.get(`/api/video/status/fact-image/${jobId}`);
+        return response.json();
     },
 
     // --- Quiz Reel ---
 
     createQuizReel: async (request: NcaQuizRequest): Promise<{ job_id: string }> => {
-        const url = `${getBackendUrl()}/api/video/quiz`;
-        console.log('[Backend] Creating Quiz Reel:', { url, request });
-
-        const response = await fetch(url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(request),
-        });
-        const res = await handleResponse(response);
+        const response = await httpClient.post('/api/video/quiz', request);
+        const res = await response.json();
         return { job_id: res.job_id || res.videoId || res.jobId || res.id };
     },
 
     getQuizReelStatus: async (jobId: string): Promise<NcaJobStatus> => {
-        const response = await fetch(`${getBackendUrl()}/api/video/status/quiz/${jobId}`);
-        return handleResponse(response);
+        const response = await httpClient.get(`/api/video/status/quiz/${jobId}`);
+        return response.json();
     },
 
     // --- Trends ---
 
     getTrendingNow: async (request: NcaTrendingRequest): Promise<{ success: boolean; count: number; trends: any[] }> => {
-        const response = await fetch(`${getBaseUrl()}/api/trends/trending-now`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(request),
+        const response = await httpClient.post(`${getBaseUrl()}/api/trends/trending-now`, request, {
+            useBaseUrl: false
         });
-        return handleResponse(response);
+        return await response.json();
     },
 
     keywordResearch: async (request: NcaKeywordResearchRequest): Promise<any> => {
-        const response = await fetch(`${getBaseUrl()}/api/trends/keyword-research`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(request),
+        const response = await httpClient.post(`${getBaseUrl()}/api/trends/keyword-research`, request, {
+            useBaseUrl: false
         });
-        return handleResponse(response);
+        return await response.json();
     },
 
     // --- Metadata ---
 
     getVoices: async (): Promise<string[]> => {
-        const response = await fetch(`${getBaseUrl()}/api/voices`);
-        return handleResponse(response);
+        const response = await httpClient.get(`${getBaseUrl()}/api/voices`, {
+            useBaseUrl: false
+        });
+        return await response.json();
     },
 
     getMusicTags: async (): Promise<string[]> => {
-        const response = await fetch(`${getBaseUrl()}/api/music-tags`);
-        return handleResponse(response);
+        const response = await httpClient.get(`${getBaseUrl()}/api/music-tags`, {
+            useBaseUrl: false
+        });
+        return await response.json();
     },
 
     getStyles: async (): Promise<string[]> => {
-        const response = await fetch(`${getBaseUrl()}/api/styles`);
-        return handleResponse(response);
+        const response = await httpClient.get(`${getBaseUrl()}/api/styles`, {
+            useBaseUrl: false
+        });
+        return await response.json();
     },
 
     // --- Download URL Helper ---

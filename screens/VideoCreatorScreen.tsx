@@ -144,6 +144,8 @@ const VideoCreatorScreen: React.FC = () => {
     const [storyAiConfigId, setStoryAiConfigId] = useState('');
     const [storyAiPrompt, setStoryAiPrompt] = useState('');
     const [storyAiLoading, setStoryAiLoading] = useState(false);
+    const [globalNiche, setGlobalNiche] = useState('General');
+    const [globalNicheDetails, setGlobalNicheDetails] = useState('');
 
     const [videoMode, setVideoMode] = useState<'manual' | 'ai'>('manual');
     const [videoAiConfigId, setVideoAiConfigId] = useState('');
@@ -553,7 +555,9 @@ const VideoCreatorScreen: React.FC = () => {
                     tsPersonA,
                     tsPersonB,
                     tsAiMsgCount,
-                    tsAiTone
+                    tsAiTone,
+                    globalNiche,
+                    globalNicheDetails
                 );
                 messagesToUse = aiResult.messages.map(m => ({ sender: m.sender as any, text: m.text }));
                 if (aiResult.ending_text) setTsEnding(aiResult.ending_text);
@@ -629,6 +633,37 @@ const VideoCreatorScreen: React.FC = () => {
     }
 
     // --- Tab Content ---
+    const renderNicheContext = () => (
+        <div className="bg-white dark:bg-[#1C1E21] p-4 rounded-xl shadow-sm border border-gray-100 dark:border-[#3b4354] mb-4">
+            <h3 className="text-sm font-semibold text-gray-800 dark:text-white mb-3 flex items-center gap-2">
+                <Sparkles size={16} className="text-purple-600" /> AI Context (Placeholders)
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Active Niche ({"{{niche}}"})</label>
+                    <input
+                        type="text"
+                        value={globalNiche}
+                        onChange={(e) => setGlobalNiche(e.target.value)}
+                        placeholder="e.g. Health & Fitness"
+                        className="w-full p-2 text-sm border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white"
+                    />
+                </div>
+                <div>
+                    <label className="block text-xs font-medium text-gray-500 dark:text-gray-400 mb-1">Niche Details ({"{{nicheDetails}}"})</label>
+                    <input
+                        type="text"
+                        value={globalNicheDetails}
+                        onChange={(e) => setGlobalNicheDetails(e.target.value)}
+                        placeholder="e.g. Focus on keto diet and weight loss"
+                        className="w-full p-2 text-sm border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white"
+                    />
+                </div>
+            </div>
+            <p className="text-[10px] text-gray-400 mt-2">Use these tags in your custom prompts to inject dynamic data.</p>
+        </div>
+    );
+
     const renderTabContent = () => {
         // Status Display
         const StatusDisplay = () => (
@@ -686,7 +721,9 @@ const VideoCreatorScreen: React.FC = () => {
                         const result = await videoAiService.generateStoryReelContent(
                             config,
                             storyAiPrompt,
-                            storyStyle
+                            storyStyle,
+                            globalNiche,
+                            globalNicheDetails
                         );
                         setStoryScript(result.script);
                         setStoryStyle(result.image_style);
@@ -818,7 +855,9 @@ const VideoCreatorScreen: React.FC = () => {
                     try {
                         const result = await videoAiService.generateShortVideoContent(
                             config,
-                            videoAiPrompt
+                            videoAiPrompt,
+                            globalNiche,
+                            globalNicheDetails
                         );
                         setScenes(result.scenes.map(s => ({
                             text: s.text,
@@ -972,11 +1011,15 @@ const VideoCreatorScreen: React.FC = () => {
                     try {
                         const result = await videoAiService.generateFactImageContent(
                             config,
-                            factAiPrompt
+                            factAiPrompt,
+                            globalNiche,
+                            globalNicheDetails
                         );
                         setFactImagePrompt(result.image_prompt);
                         setFactHeading(result.fact_heading);
                         setFactText(result.fact_text);
+                        setFactModel(result.model);
+                        setFactDuration(result.duration);
                         setFactMode('manual');
                     } catch (err: any) {
                         setError(err.message || 'AI generation failed');
@@ -1112,7 +1155,9 @@ const VideoCreatorScreen: React.FC = () => {
                         const result = await videoAiService.generateQuizContent(
                             config,
                             quizAiPrompt,
-                            quizCount
+                            quizCount,
+                            globalNiche,
+                            globalNicheDetails
                         );
                         setQuizzes(result.quizzes.map(q => ({
                             hook: q.hook,
@@ -1280,7 +1325,9 @@ const VideoCreatorScreen: React.FC = () => {
                 };
 
                 return (
-                    <div className="space-y-4">
+                    <div className="space-y-6">
+                        {renderNicheContext()}
+                        <StatusDisplay />
                         <div className="flex gap-4 mb-4">
                             <div className="flex gap-2 p-1 bg-gray-100 dark:bg-gray-800 rounded-lg w-fit">
                                 <button

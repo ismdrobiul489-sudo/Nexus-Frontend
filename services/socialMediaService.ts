@@ -1,11 +1,5 @@
 import { SocialPlatform } from '../types';
-import { storageService } from './storageService';
-import { Capacitor } from '@capacitor/core';
-
-// Backend URL (FastAPI) - reads from settings.backendUrl with auto-detect fallback
-const getBackendUrl = () => {
-    return storageService._getApiUrl();
-};
+import { httpClient } from '../utils/httpClient';
 
 export const socialMediaService = {
     validateConnection: async (platform: SocialPlatform, token: string, identifier?: string): Promise<boolean> => {
@@ -19,11 +13,7 @@ export const socialMediaService = {
                 }
             };
 
-            const response = await fetch(`${getBackendUrl()}/api/social/verify`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload)
-            });
+            const response = await httpClient.post('/api/social/verify', payload);
 
             if (!response.ok) return false;
             const data = await response.json();
@@ -46,11 +36,7 @@ export const socialMediaService = {
                 }
             };
 
-            const response = await fetch(`${getBackendUrl()}/api/social/profile`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(payload)
-            });
+            const response = await httpClient.post('/api/social/profile', payload);
 
             if (!response.ok) return null;
             const data = await response.json();

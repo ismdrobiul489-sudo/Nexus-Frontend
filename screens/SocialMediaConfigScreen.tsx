@@ -226,9 +226,13 @@ const SocialMediaConfigScreen: React.FC<SocialMediaConfigScreenProps> = ({ onBac
                     console.log('[YouTube] Channel info missing from OAuth, fetching from API...');
                     try {
                         const backendUrl = import.meta.env.VITE_BACKEND_URL || 'http://localhost:8000';
+                        const settings = storageService.getSettings();
                         const response = await fetch(`${backendUrl}/api/youtube/profile`, {
                             method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'X-App-Secret': settings.appSecretKey || 'SECURE_AUTOMATION_APP_KEY_2025'
+                            },
                             body: JSON.stringify({
                                 client_id: cId,
                                 client_secret: cSec,

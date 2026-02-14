@@ -42,6 +42,7 @@ import { fetchRSS } from '../services/rssService';
 import { generateContentWithGemini } from '../services/geminiService';
 import { generateContentWithGroq } from '../services/groqService';
 import { generateContentWithOpenRouter } from '../services/openRouterService';
+import HighlightTextarea from '../components/HighlightTextarea';
 // import { weatherService } from '../services/weatherService'; // Import Weather Service (REMOVED)
 import {
   CONCEPT_PROMPT_TEMPLATE,
@@ -1514,12 +1515,12 @@ Please organize the output clearly:
               </div>
 
               <div className="space-y-2">
-                <textarea
+                <HighlightTextarea
                   value={topicSystemPrompt}
-                  onChange={(e) => setTopicSystemPrompt(e.target.value)}
+                  onChange={setTopicSystemPrompt}
                   placeholder="Enter topic generation system prompt..."
-                  rows={4}
-                  className="w-full bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-3 text-gray-900 dark:text-white text-xs outline-none resize-none focus:border-purple-500 font-mono"
+                  validKeywords={['niche', 'nicheDetails', 'memoryContext']}
+                  height="h-32"
                 />
                 <div className="text-[10px] text-gray-400 flex items-center justify-between">
                   <div className="flex items-center gap-1">
@@ -1551,12 +1552,21 @@ Please organize the output clearly:
               </div>
 
               <div className="space-y-2">
-                <textarea
+                <HighlightTextarea
                   value={scriptSystemPrompt}
-                  onChange={(e) => setScriptSystemPrompt(e.target.value)}
+                  onChange={setScriptSystemPrompt}
                   placeholder="Enter script writing instructions..."
-                  rows={6}
-                  className="w-full bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-3 text-gray-900 dark:text-white text-xs outline-none resize-none focus:border-pink-500 font-mono"
+                  validKeywords={(() => {
+                    switch (videoModule) {
+                      case 'story-reel': return ['topic', 'style', 'niche', 'nicheDetails'];
+                      case 'short-video': return ['topic', 'niche', 'nicheDetails'];
+                      case 'fact-image': return ['topic', 'niche', 'nicheDetails'];
+                      case 'quiz': return ['topic', 'count', 'niche', 'nicheDetails'];
+                      case 'text-story': return ['scenario', 'personA', 'personB', 'messageCount', 'tone', 'niche', 'nicheDetails'];
+                      default: return ['topic', 'niche', 'nicheDetails'];
+                    }
+                  })()}
+                  height="h-48"
                 />
                 <div className="text-[10px] text-gray-400 flex items-center justify-between">
                   <div className="flex items-center gap-1">

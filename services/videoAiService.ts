@@ -1,5 +1,6 @@
 import { AiConfig } from '../types';
-import { Capacitor } from '@capacitor/core';
+import { storageService } from './storageService';
+import { httpClient } from '../utils/httpClient';
 
 // --- Types ---
 
@@ -21,12 +22,6 @@ export interface FactImageAiResult {
     model: 'nvidia' | 'cloudflare' | 'pexels';
     image_prompt: string;
     fact_heading: string;
-    heading_background?: {
-        enabled: boolean;
-        color: string;
-        padding: number;
-        corner_radius: number;
-    };
     fact_text: string;
     duration: number;
 }
@@ -53,30 +48,22 @@ export interface TextStoryAiResult {
     ending_text: string;
 }
 
-import { storageService } from './storageService';
-
-// --- Helper: Get Backend URL ---
-const getBackendUrl = () => {
-    return storageService._getApiUrl();
-};
-
 // --- Service ---
 
 export const videoAiService = {
 
     generateConcept: async (
         config: AiConfig,
-        prompt: string
+        prompt: string,
+        niche: string = 'General',
+        nicheDetails: string = ''
     ): Promise<string> => {
-        const res = await fetch(`${getBackendUrl()}/api/video/ai/concept`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                configId: config.id,
-                prompt: prompt
-            })
+        const res = await httpClient.post('/api/video/ai/concept', {
+            configId: config.id,
+            prompt: prompt,
+            niche,
+            nicheDetails
         });
-        if (!res.ok) throw new Error((await res.json()).detail || 'Failed to generate concept');
         return await res.json();
     },
 
@@ -84,52 +71,46 @@ export const videoAiService = {
         config: AiConfig,
         topic: string,
         style: string,
-        systemPrompt?: string
+        niche: string = 'General',
+        nicheDetails: string = ''
     ): Promise<StoryReelAiResult> => {
-        const res = await fetch(`${getBackendUrl()}/api/video/ai/story-reel`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                configId: config.id,
-                prompt: topic,
-                style: style
-            })
+        const res = await httpClient.post('/api/video/ai/story-reel', {
+            configId: config.id,
+            prompt: topic,
+            style: style,
+            niche,
+            nicheDetails
         });
-        if (!res.ok) throw new Error((await res.json()).detail || 'Failed to generate story reel content');
         return await res.json();
     },
 
     generateShortVideoContent: async (
         config: AiConfig,
         topic: string,
-        systemPrompt?: string
+        niche: string = 'General',
+        nicheDetails: string = ''
     ): Promise<ShortVideoAiResult> => {
-        const res = await fetch(`${getBackendUrl()}/api/video/ai/short-video`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                configId: config.id,
-                prompt: topic
-            })
+        const res = await httpClient.post('/api/video/ai/short-video', {
+            configId: config.id,
+            prompt: topic,
+            niche,
+            nicheDetails
         });
-        if (!res.ok) throw new Error((await res.json()).detail || 'Failed to generate scenes');
         return await res.json();
     },
 
     generateFactImageContent: async (
         config: AiConfig,
         topic: string,
-        systemPrompt?: string
+        niche: string = 'General',
+        nicheDetails: string = ''
     ): Promise<FactImageAiResult> => {
-        const res = await fetch(`${getBackendUrl()}/api/video/ai/fact-image`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                configId: config.id,
-                prompt: topic
-            })
+        const res = await httpClient.post('/api/video/ai/fact-image', {
+            configId: config.id,
+            prompt: topic,
+            niche,
+            nicheDetails
         });
-        if (!res.ok) throw new Error((await res.json()).detail || 'Failed to generate fact');
         return await res.json();
     },
 
@@ -137,18 +118,16 @@ export const videoAiService = {
         config: AiConfig,
         topic: string,
         count: number,
-        systemPrompt?: string
+        niche: string = 'General',
+        nicheDetails: string = ''
     ): Promise<QuizAiResult> => {
-        const res = await fetch(`${getBackendUrl()}/api/video/ai/quiz`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                configId: config.id,
-                prompt: topic,
-                count: count
-            })
+        const res = await httpClient.post('/api/video/ai/quiz', {
+            configId: config.id,
+            prompt: topic,
+            count: count,
+            niche,
+            nicheDetails
         });
-        if (!res.ok) throw new Error((await res.json()).detail || 'Failed to generate quiz');
         return await res.json();
     },
 
@@ -159,21 +138,19 @@ export const videoAiService = {
         personB: string,
         messageCount: number,
         tone: string,
-        systemPrompt?: string
+        niche: string = 'General',
+        nicheDetails: string = ''
     ): Promise<TextStoryAiResult> => {
-        const res = await fetch(`${getBackendUrl()}/api/video/ai/text-story`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-                configId: config.id,
-                prompt: scenario,
-                person_a: personA,
-                person_b: personB,
-                count: messageCount,
-                tone: tone
-            })
+        const res = await httpClient.post('/api/video/ai/text-story', {
+            configId: config.id,
+            prompt: scenario,
+            person_a: personA,
+            person_b: personB,
+            count: messageCount,
+            tone: tone,
+            niche,
+            nicheDetails
         });
-        if (!res.ok) throw new Error((await res.json()).detail || 'Failed to generate story');
         return await res.json();
     }
 };

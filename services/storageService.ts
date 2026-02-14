@@ -4,6 +4,7 @@ import { AesCryptoService } from './cryptoService';
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
 import { Capacitor } from '@capacitor/core';
 import { Preferences } from '@capacitor/preferences';
+import { httpClient } from '../utils/httpClient';
 
 const APP_SECRET_KEY = "SECURE_AUTOMATION_APP_KEY_2025";
 
@@ -36,7 +37,7 @@ export const storageService = {
 
   // Helper: Get Backend API Base (reads from settings.backendUrl if set)
   _getApiUrl: () => {
-    // First, try to read from settings
+    // 1. Try to read from settings in localStorage (User preference)
     try {
       const raw = localStorage.getItem(KEYS.SETTINGS);
       if (raw) {
@@ -47,14 +48,19 @@ export const storageService = {
       }
     } catch (e) { }
 
-    // Fallback: Auto-detect based on platform
+    // 2. Fallback: Auto-detect based on platform
     if (Capacitor.isNativePlatform()) {
       return storageService._sanitizeUrl(Capacitor.getPlatform() === 'android' ? 'http://10.0.2.2:8000' : 'http://localhost:8000');
     }
+
+    // 3. Web: Use window.location.origin in Production
     // @ts-ignore - Vite specific
-    if (import.meta?.env?.DEV) return 'http://localhost:8000';
-    // Production: Same origin
-    return storageService._sanitizeUrl(window.location.origin);
+    if (!import.meta?.env?.DEV) {
+      return storageService._sanitizeUrl(window.location.origin);
+    }
+
+    // 4. Vite DEV fallback
+    return 'http://localhost:8000';
   },
 
   /**
@@ -63,46 +69,41 @@ export const storageService = {
   initialize: async () => {
     try {
       console.log("Initializing Storage & Syncing with Server...");
-      const apiUrl = storageService._getApiUrl();
 
       // 1. Fetch Settings
       try {
-        const res = await fetch(`${apiUrl}/api/settings`);
+        const res = await httpClient.get('/api/settings');
         if (res.ok) {
           const remoteSettings = await res.json();
-          if (remoteSettings && remoteSettings.id) { // Valid Check
-            localStorage.setItem(KEYS.SETTINGS, JSON.stringify(remoteSettings));
-            // Update Native too
-            Preferences.set({ key: KEYS.SETTINGS, value: JSON.stringify(remoteSettings) });
-            console.log("Synced Settings from Server");
+          if (remoteSettings && remoteSettings.id) {
+            const settings = storageService.getSettings();
+            const merged = { ...settings, ...remoteSettings };
+            localStorage.setItem(KEYS.SETTINGS, JSON.stringify(merged));
+            Preferences.set({ key: KEYS.SETTINGS, value: JSON.stringify(merged) });
+            console.log("Synced Settings from Server (Merged)");
           }
         }
-      } catch (e) { console.warn("Failed to sync settings from server", e); }
+      } catch (e) { console.warn("Failed settings sync", e); }
 
       // 2. Fetch Feeds
       try {
-        const res = await fetch(`${apiUrl}/api/feeds`);
+        const res = await httpClient.get('/api/feeds');
         if (res.ok) {
           const remoteFeeds = await res.json();
           localStorage.setItem(KEYS.FEEDS, JSON.stringify(remoteFeeds));
           Preferences.set({ key: KEYS.FEEDS, value: JSON.stringify(remoteFeeds) });
         }
-      } catch (e) { console.warn("Failed to sync feeds", e); }
+      } catch (e) { console.warn("Failed feeds sync", e); }
 
       // 3. Fetch Assistants
       try {
-        const res = await fetch(`${apiUrl}/api/assistants`);
+        const res = await httpClient.get('/api/assistants');
         if (res.ok) {
           const remoteFlows = await res.json();
           localStorage.setItem(KEYS.ASSISTANTS, JSON.stringify(remoteFlows));
           Preferences.set({ key: KEYS.ASSISTANTS, value: JSON.stringify(remoteFlows) });
         }
-      } catch (e) { console.warn("Failed to sync assistants", e); }
-
-      // 4. Jobs & History (Optional/Partial sync? Jobs usually large)
-      // For now, let's trust server for Jobs list but keep local for immediate UI if needed. 
-      // Actually, Dashboard calls API for jobs directly now usually? No, Dashboard uses local in some versions.
-      // Let's NOT overwrite local history/jobs with empty if server fails.
+      } catch (e) { console.warn("Failed assistants sync", e); }
 
       notifyListeners();
       console.log("Storage Initialization Complete");
@@ -119,12 +120,7 @@ export const storageService = {
 
     // 2. Push to Backend
     try {
-      const apiUrl = storageService._getApiUrl();
-      await fetch(`${apiUrl}/api/settings`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(settings)
-      });
+      await httpClient.post('/api/settings', settings);
       console.log("Settings synced to server");
     } catch (e) {
       console.error("Failed to push settings to server", e);
@@ -228,12 +224,7 @@ export const storageService = {
   addJob: async (job: Job) => {
     // Push to backend
     try {
-      const apiUrl = storageService._getApiUrl();
-      await fetch(`${apiUrl}/api/jobs`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(job)
-      });
+      await httpClient.post('/api/jobs', job);
     } catch (e) { console.error("Job sync failed", e); }
 
     const jobs = storageService.getJobs();
@@ -276,15 +267,9 @@ export const storageService = {
 
     // Server Sync
     try {
-      const apiUrl = storageService._getApiUrl();
-      // If ID exists, PUT, else POST? Backend handles upsert on POST too usually.
-      // Let's check api.py... `update_assistant` is PUT /assistants/{id}, `create_assistant` is POST /assistants.
-      const method = index >= 0 ? 'PUT' : 'POST';
-      const url = index >= 0 ? `${apiUrl}/api/assistants/${config.id}` : `${apiUrl}/api/assistants`;
-
-      await fetch(url, {
-        method: method,
-        headers: { 'Content-Type': 'application/json' },
+      const path = index >= 0 ? `/api/assistants/${config.id}` : `/api/assistants`;
+      await httpClient.request(path, {
+        method: index >= 0 ? 'PUT' : 'POST',
         body: JSON.stringify(config)
       });
     } catch (e) { console.error("Assistant Sync Failed", e); }
@@ -298,8 +283,7 @@ export const storageService = {
 
     // Server
     try {
-      const apiUrl = storageService._getApiUrl();
-      await fetch(`${apiUrl}/api/assistants/${id}`, { method: 'DELETE' });
+      await httpClient.delete(`/api/assistants/${id}`);
     } catch (e) { console.error("Assistant Delete Failed", e); }
   },
 

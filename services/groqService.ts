@@ -1,25 +1,12 @@
+
 import { storageService } from './storageService';
 import { Capacitor } from '@capacitor/core';
-
-// Backend URL (FastAPI) - reads from settings.backendUrl with auto-detect fallback
-const getBackendUrl = () => {
-  return storageService._getApiUrl();
-};
+import { httpClient } from '../utils/httpClient';
 
 const callBackendAI = async (endpoint: string, payload: any) => {
   try {
-    const response = await fetch(`${getBackendUrl()}/api${endpoint}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
-    });
-
-    if (!response.ok) {
-      const err = await response.json();
-      throw new Error(err.detail || "AI Generation Failed");
-    }
-
-    const data = await response.json();
+    const res = await httpClient.post(`/api${endpoint}`, payload);
+    const data = await res.json();
     return data.content || data;
   } catch (e: any) {
     console.error("Groq Service Error:", e);
@@ -29,18 +16,8 @@ const callBackendAI = async (endpoint: string, payload: any) => {
 
 export const validateAndFetchModels = async (apiKey: string): Promise<{ isValid: boolean, models: string[], error?: string }> => {
   try {
-    const response = await fetch(`${getBackendUrl()}/api/ai/verify`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ provider: "Groq", apiKey })
-    });
-
-    if (!response.ok) {
-      throw new Error(`Server Verification Failed: ${response.statusText}`);
-    }
-
-    const data = await response.json();
-    return data;
+    const res = await httpClient.post('/api/ai/verify', { provider: "Groq", apiKey });
+    return await res.json();
   } catch (error: any) {
     console.error("Groq Validation Error:", error);
     return { isValid: false, models: [], error: error.message };

@@ -1,9 +1,5 @@
-import { storageService } from './storageService';
 
-// Backend URL (FastAPI) - reads from settings.backendUrl with auto-detect fallback
-const getBackendUrl = () => {
-    return storageService._getApiUrl();
-};
+import { httpClient } from '../utils/httpClient';
 
 export interface SystemStats {
     status: string;
@@ -20,16 +16,8 @@ export interface SystemStats {
 export const monitoringService = {
     getSystemStats: async (): Promise<SystemStats | null> => {
         try {
-            const backendUrl = getBackendUrl();
-            const response = await fetch(`${backendUrl}/api/system/stats`);
-
-            if (!response.ok) {
-                console.warn(`Stats Fetch Failed: ${response.status}`);
-                return null;
-            }
-
-            const data = await response.json();
-            return data;
+            const response = await httpClient.get('/api/system/stats');
+            return response.json();
         } catch (e) {
             console.error("Failed to fetch system stats", e);
             return null;

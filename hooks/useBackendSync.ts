@@ -29,16 +29,13 @@ export const useBackendSync = () => {
             // For now, simple fetch relative if web or hardcoded logic
             // (Ideally refactor getBackendUrl to be exported)
 
-            // Re-implementing URL logic for Hook simplicity (or export it from syncService)
-            // ... URL Logic ...
-            let baseUrl = "http://localhost:8000"; // Fallback
-            // ... (Capacitor logic omitted for brevity, assumes standard fetch)
+            // Re-implementing URL logic for Hook simplicity
+            const settings = storageService.getSettings();
+            const apiUrl = storageService._getApiUrl();
 
-            // To make this robust, syncService should have a 'request' method.
-            // Assuming generic fetch for now:
-            const response = await fetch('http://localhost:8000/api/health', {
+            const response = await fetch(`${apiUrl}/api/health`, {
                 headers: {
-                    "X-App-Secret": APP_SECRET_KEY
+                    "X-App-Secret": settings.appSecretKey || APP_SECRET_KEY
                 }
             });
             const data = await response.json();

@@ -1,13 +1,15 @@
 import { AppSettings, FlowConfig } from '../types';
 import { storageService } from './storageService';
-import { AesCryptoService } from './cryptoService'; // Encrypt credentials locally before sending if needed
+import { AesCryptoService } from './cryptoService';
 import { Capacitor } from '@capacitor/core';
+import { httpClient } from '../utils/httpClient';
 
 // Production URL (Hugging Face / VPS) or Localhost
 // In production build, this should be relative '/api/sync' if served from same origin, or configured via ENV.
 const getBackendUrl = () => {
     return storageService._getApiUrl();
 };
+
 
 export const syncService = {
 
@@ -17,25 +19,13 @@ export const syncService = {
      */
     syncAll: async () => {
         try {
-            const backendUrl = getBackendUrl();
-            console.log(`🔄 Syncing with Backend at ${backendUrl}...`);
+            console.log(`🔄 Syncing with Backend...`);
 
             const settings = storageService.getSettings();
             const assistants = storageService.getAssistants().filter(a => a.isActive);
 
-            // Filter AI Configs: Only send those used by Active Assistants
-            const usedAiConfigIds = new Set(
-                assistants
-                    .map(a => a.aiConfigId || a.imageGenConfigId || (a.videoAutomationConfig ? a.aiConfigId : null))
-                    .filter(id => id) // Remove null/undefined
-            );
-
-            // Also include the default one if no specific ID is set?
-            // User requested strict "only what we select".
-
-            const filteredAiConfigs = (settings.aiConfigs || []).filter(c => usedAiConfigIds.has(c.id));
-
-            console.log(`🧹 Specific AI Configs Used: ${usedAiConfigIds.size} / Total: ${(settings.aiConfigs || []).length}`);
+            // Include ALL AI configurations to ensure data integrity during settings changes
+            const allAiConfigs = settings.aiConfigs || [];
 
             // Transform to Protocol DTO
             const payload = {
@@ -53,16 +43,10 @@ export const syncService = {
                     client_id: acc.clientId,
                     client_secret: acc.clientSecret
                 })) || [],
-                ai_configs: filteredAiConfigs
+                ai_configs: allAiConfigs
             };
 
-            const response = await fetch(`${backendUrl}/api/sync`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify(payload)
-            });
+            const response = await httpClient.post('/api/sync', payload);
 
             if (!response.ok) {
                 throw new Error(`Sync Failed: ${response.statusText}`);
@@ -84,7 +68,6 @@ export const syncService = {
      */
     syncOne: async (flow: FlowConfig) => {
         try {
-            const backendUrl = getBackendUrl();
             console.log(`⚡ Atomic Syncing ${flow.name} with Backend...`);
 
             const settings = storageService.getSettings();
@@ -108,11 +91,8 @@ export const syncService = {
                 social_accounts: []
             };
 
-            const response = await fetch(`${backendUrl}/api/sync/assistant`, {
-                method: 'PUT', // Atomic Upsert
-                headers: {
-                    'Content-Type': 'application/json'
-                },
+            const response = await httpClient.request('/api/sync/assistant', {
+                method: 'PUT',
                 body: JSON.stringify(payload)
             });
 
@@ -136,18 +116,11 @@ export const syncService = {
      */
     controlAssistant: async (assistantId: string, action: 'START' | 'PAUSE' | 'RESUME') => {
         try {
-            const backendUrl = getBackendUrl();
             console.log(`🕹️ Sending Control Command: ${action} for ${assistantId}`);
 
-            const response = await fetch(`${backendUrl}/api/sync/control`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({
-                    assistant_id: assistantId,
-                    action: action
-                })
+            const response = await httpClient.post('/api/sync/control', {
+                assistant_id: assistantId,
+                action: action
             });
 
             if (!response.ok) {

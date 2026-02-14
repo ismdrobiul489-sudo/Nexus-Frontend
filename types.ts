@@ -319,6 +319,7 @@ export interface AppSettings {
   backendUrl: string;
   dedicatedServerMode?: boolean;
   voiceAlerts?: boolean;
+  appSecretKey?: string; // Shared secret for Backend Auth (X-App-Secret)
 
   // HuggingFace Cloud Storage
   hfToken?: string;

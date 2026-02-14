@@ -28,6 +28,7 @@ import SocialMediaConfigScreen from './SocialMediaConfigScreen';
 import TimeSettingScreen from './TimeSettingScreen';
 import { ncakitService } from '../services/ncakitService';
 import { notificationService } from '../services/notificationService';
+import { httpClient } from '../utils/httpClient';
 
 import { Preferences } from '@capacitor/preferences';
 import LogsScreen from './LogsScreen';
@@ -80,8 +81,8 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({ setActiveTab }) => {
     setBackendStatus('checking');
     try {
       const trimmedUrl = backendUrlInput.trim().replace(/\/$/, ''); // Remove trailing slash
-      const response = await fetch(`${trimmedUrl}/health`, {
-        method: 'GET',
+      const response = await httpClient.get('/health', {
+        useBaseUrl: false,
         headers: { 'Accept': 'application/json' }
       });
 
@@ -159,12 +160,20 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({ setActiveTab }) => {
       }
     }
 
-    updateSetting('aiConfigs', updatedConfigs);
-    handleCloseAiModal();
+    // 2. Save to local storage synchronously (returns value)
+    const newSettings = { ...settings, aiConfigs: updatedConfigs };
+    setSettings(newSettings);
 
-    // Trigger Background Sync
-    console.log('[Settings] Syncing AI Config changes to Backend...');
-    await syncService.syncAll();
+    // 3. Persist and wait for sync
+    try {
+      await storageService.saveSettings(newSettings);
+      console.log('[Settings] Syncing AI Config changes to Backend...');
+      await syncService.syncAll();
+      handleCloseAiModal();
+    } catch (err) {
+      console.error('[Settings] Save failed:', err);
+      notificationService.sendNotification("Error", "Failed to save settings to server.");
+    }
   };
 
   const handleDeleteAiConfig = async (id: string) => { // Make async
@@ -210,11 +219,19 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({ setActiveTab }) => {
       updatedConfigs = [...(settings.imageGenConfigs || []), config];
     }
 
-    updateSetting('imageGenConfigs', updatedConfigs);
-    handleCloseImageModal();
+    // 2. Update state and persists
+    const newSettings = { ...settings, imageGenConfigs: updatedConfigs };
+    setSettings(newSettings);
 
-    // Trigger Background Sync
-    await syncService.syncAll();
+    try {
+      await storageService.saveSettings(newSettings);
+      handleCloseImageModal();
+      console.log('[Settings] Syncing Image Config changes to Backend...');
+      await syncService.syncAll();
+    } catch (err) {
+      console.error('[Settings] Save failed:', err);
+      notificationService.sendNotification("Error", "Failed to save settings to server.");
+    }
   };
 
   const handleDeleteImageConfig = async (id: string) => { // Make async
@@ -249,7 +266,7 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({ setActiveTab }) => {
   const handleExport = async () => {
     try {
       // Direct download from API
-      const response = await fetch(`${storageService._getApiUrl()}/api/settings/backup`);
+      const response = await httpClient.get('/api/settings/backup');
 
       if (!response.ok) throw new Error("Export failed");
 
@@ -294,10 +311,7 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({ setActiveTab }) => {
     formData.append('file', file);
 
     try {
-      const response = await fetch(`${storageService._getApiUrl()}/api/settings/restore`, {
-        method: 'POST',
-        body: formData
-      });
+      const response = await httpClient.post('/api/settings/restore', formData);
 
       if (!response.ok) throw new Error("Import failed");
 
@@ -491,6 +505,20 @@ const SettingsScreen: React.FC<SettingsScreenProps> = ({ setActiveTab }) => {
                 placeholder="http://localhost:8000"
                 className="w-full p-3 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-green-500 focus:border-transparent"
               />
+            </div>
+
+            <div className="mb-4">
+              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">App Secret Key</label>
+              <input
+                type="password"
+                value={settings.appSecretKey || ''}
+                onChange={(e) => updateSetting('appSecretKey', e.target.value)}
+                placeholder="SECURE_AUTOMATION_APP_KEY_2025"
+                className="w-full p-3 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-white focus:ring-2 focus:ring-green-500 focus:border-transparent"
+              />
+              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                Shared secret for Backend Authentication (X-App-Secret header).
+              </p>
             </div>
 
             {/* Verify & Save Button */}
